@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worst-Case Block Visualizer - EIP-7928</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 2rem;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 1rem;
+            font-size: 2.5rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 2rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            color: #555;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="number"], select {
+            padding: 0.75rem 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            width: 200px;
+            transition: all 0.3s ease;
+            background: white;
+            cursor: pointer;
+        }
+
+        input[type="number"]:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            align-self: flex-end;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .button:active {
+            transform: translateY(0);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .stat {
+            text-align: center;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .visualization {
+            background: #fafafa;
+            border-radius: 15px;
+            padding: 2rem;
+            min-height: 400px;
+            position: relative;
+            overflow: auto;
+        }
+
+        .cores-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .core {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            min-height: 60px;
+            position: relative;
+        }
+
+        .core-label {
+            font-weight: 600;
+            color: #555;
+            min-width: 80px;
+            font-size: 0.9rem;
+        }
+
+        .core-bar {
+            height: 50px;
+            background: linear-gradient(90deg, #e0e0e0 0%, #f0f0f0 100%);
+            border-radius: 8px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            gap: 3px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            transition: width 0.5s ease;
+        }
+
+        .transaction {
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 600;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            animation: slideIn 0.5s ease forwards;
+            opacity: 0;
+            transform: translateX(-20px);
+            white-space: nowrap;
+            padding: 0 8px;
+            min-width: fit-content;
+        }
+
+        @keyframes slideIn {
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .transaction:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            z-index: 10;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: #333;
+            color: white;
+            padding: 0.5rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1000;
+            white-space: nowrap;
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+        }
+
+        .load-indicator {
+            position: absolute;
+            bottom: -20px;
+            left: 0;
+            font-size: 0.75rem;
+            color: #999;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 4rem 2rem;
+        }
+
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Worst-Case Block Visualizer</h1>
+        <p class="subtitle">EIP-7928 Parallel Execution - Transaction Distribution Analysis</p>
+        
+        <div style="background: #f8f9fa; padding: 0.75rem 1rem; border-radius: 8px; margin: 1rem 0; border-left: 3px solid #dee2e6;">
+            <p style="color: #6c757d; line-height: 1.5; margin: 0; font-size: 0.9rem;">
+                <strong style="color: #495057;">About this visualization:</strong> Demonstrates worst-case transaction patterns for parallel execution analysis.
+                <span style="color: #868e96;">OLS shows ordering without reordering, LPT shows greedy scheduling with reordering.</span>
+            </p>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="gasLimit">Gas Limit</label>
+                <input type="number" id="gasLimit" value="30000000" min="1" max="100000000">
+            </div>
+            <div class="control-group">
+                <label for="cores">Number of Cores</label>
+                <input type="number" id="cores" value="4" min="1" max="32">
+            </div>
+            <div class="control-group">
+                <label for="sequencing">Sequencing Method</label>
+                <select id="sequencing">
+                    <option value="ols">OLS Worst-Case (No Reordering)</option>
+                    <option value="greedy">LPT Worst-Case (With Reordering)</option>
+                </select>
+            </div>
+            <button class="button" onclick="visualize()">Visualize Distribution</button>
+        </div>
+
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat">
+                <div class="stat-value" id="totalTxs">0</div>
+                <div class="stat-label">Total Transactions</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="avgGas">0</div>
+                <div class="stat-label">Average Gas/Tx</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="maxLoad">0</div>
+                <div class="stat-label">Max Core Load</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="efficiency">0%</div>
+                <div class="stat-label">Load Balance</div>
+            </div>
+        </div>
+
+        <div class="visualization" id="visualization">
+            <div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                </svg>
+                <p>Enter gas limit and number of cores, then click Visualize to see the distribution</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        const G_T_DEFAULT = Math.pow(2, 24); // 2^24
+
+        function greedyWorstCaseReordered(blockGasLimit, cores, G_T = G_T_DEFAULT) {
+            if (cores <= 0) {
+                throw new Error("cores must be >= 1");
+            }
+            
+            const assignment = {};
+            for (let i = 0; i < cores; i++) {
+                assignment[i] = [];
+            }
+            
+            if (blockGasLimit <= 0) {
+                return assignment;
+            }
+            
+            const G = Math.floor(blockGasLimit);
+            G_T = Math.floor(G_T);
+            
+            // Build adversarial multiset of txs: as many caps as possible, plus leftover
+            const k = Math.floor(G / G_T);
+            const rem = G - k * G_T;
+            const txs = [];
+            
+            // Create k cap-sized transactions
+            for (let i = 0; i < k; i++) {
+                txs.push(G_T);
+            }
+            
+            // Add remainder if any
+            if (rem > 0) {
+                txs.push(rem);
+            }
+            
+            // LPT schedule: sort descending
+            txs.sort((a, b) => b - a);
+            
+            const loads = new Array(cores).fill(0);
+            
+            // Assign each tx to the least-loaded core
+            for (const g of txs) {
+                let minLoad = loads[0];
+                let minIndex = 0;
+                for (let i = 1; i < cores; i++) {
+                    if (loads[i] < minLoad) {
+                        minLoad = loads[i];
+                        minIndex = i;
+                    }
+                }
+                loads[minIndex] += g;
+                assignment[minIndex].push(g);
+            }
+            
+            return assignment;
+        }
+
+        function worstCaseAssignment(blockGasLimit, cores, G_T = G_T_DEFAULT) {
+            if (cores <= 0) {
+                throw new Error("Number of cores must be >= 1");
+            }
+            
+            const assignment = {};
+            for (let i = 0; i < cores; i++) {
+                assignment[i] = [];
+            }
+            
+            if (blockGasLimit <= 0) {
+                return assignment;
+            }
+
+            const G = Math.floor(blockGasLimit);
+            G_T = Math.floor(G_T);
+
+            // Phase A: leveling
+            if (G <= G_T) {
+                assignment[0] = [G];
+                return assignment;
+            }
+
+            const A = G - G_T; // gas before the final tail transaction
+            const n = cores;
+
+            // Number of leveling rounds so that per-tx size <= G_T
+            const r = Math.max(1, Math.ceil(A / (n * G_T)));
+
+            // Total number of Phase-A txs
+            const totalSlots = n * r;
+
+            // Distribute gas evenly across Phase-A txs
+            const base = Math.floor(A / totalSlots);
+            const rem = A - base * totalSlots;
+            
+            const phaseA = [];
+            for (let i = 0; i < totalSlots; i++) {
+                phaseA.push(base + (i < rem ? 1 : 0));
+            }
+
+            // Final tail transaction (Phase B)
+            const tail = [G_T];
+            const txSequence = [...phaseA, ...tail];
+
+            // Ordered List Scheduling simulation
+            const coreLoads = new Array(n).fill(0);
+
+            for (const gasUsed of txSequence) {
+                // Find the least-loaded core
+                let minLoad = coreLoads[0];
+                let coreIndex = 0;
+                for (let i = 1; i < n; i++) {
+                    if (coreLoads[i] < minLoad) {
+                        minLoad = coreLoads[i];
+                        coreIndex = i;
+                    }
+                }
+                
+                coreLoads[coreIndex] += gasUsed;
+                assignment[coreIndex].push(gasUsed);
+            }
+
+            return assignment;
+        }
+
+        function formatGas(gas) {
+            if (gas >= 1000000) {
+                return (gas / 1000000).toFixed(1) + 'M';
+            } else if (gas >= 1000) {
+                return (gas / 1000).toFixed(0) + 'K';
+            }
+            return gas.toString();
+        }
+
+        function visualize() {
+            const gasLimit = parseInt(document.getElementById('gasLimit').value);
+            const cores = parseInt(document.getElementById('cores').value);
+            const sequencing = document.getElementById('sequencing').value;
+
+            if (isNaN(gasLimit) || isNaN(cores) || gasLimit <= 0 || cores <= 0) {
+                alert('Please enter valid positive numbers for both gas limit and cores');
+                return;
+            }
+
+            try {
+                let assignment;
+                if (sequencing === 'greedy') {
+                    assignment = greedyWorstCaseReordered(gasLimit, cores);
+                } else {
+                    assignment = worstCaseAssignment(gasLimit, cores);
+                }
+                renderVisualization(assignment, gasLimit, sequencing);
+                updateStats(assignment, gasLimit);
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function renderVisualization(assignment, totalGas, sequencing = 'ols') {
+            const container = document.getElementById('visualization');
+            container.innerHTML = '';
+
+            const coresContainer = document.createElement('div');
+            coresContainer.className = 'cores-container';
+
+            // Calculate max load across all cores for proper scaling
+            const coreLoads = Object.values(assignment).map(txs => 
+                txs.reduce((sum, gas) => sum + gas, 0)
+            );
+            const maxCoreLoad = Math.max(...coreLoads);
+            const maxGasPerTx = Math.max(...Object.values(assignment).flat());
+            
+            // Scale factor for transaction blocks (consistent across all cores)
+            const txScaleFactor = 600 / maxCoreLoad;  // Max 600px for the widest core bar
+            
+            Object.keys(assignment).forEach((coreId, index) => {
+                const coreDiv = document.createElement('div');
+                coreDiv.className = 'core';
+
+                const coreLabel = document.createElement('div');
+                coreLabel.className = 'core-label';
+                coreLabel.textContent = `Core ${parseInt(coreId) + 1}`;
+
+                const coreBar = document.createElement('div');
+                coreBar.className = 'core-bar';
+                
+                const transactions = assignment[coreId];
+                const coreLoad = transactions.reduce((sum, gas) => sum + gas, 0);
+                
+                // Scale core bar width based on its total load
+                const coreBarWidth = Math.max(100, coreLoad * txScaleFactor);
+                coreBar.style.width = `${coreBarWidth}px`;
+
+                transactions.forEach((gasUsed, txIndex) => {
+                    const tx = document.createElement('div');
+                    tx.className = 'transaction';
+                    // Consistent transaction block width based on gas amount
+                    const txWidth = Math.max(30, gasUsed * txScaleFactor);
+                    tx.style.width = `${txWidth}px`;
+                    tx.style.animationDelay = `${index * 0.1 + txIndex * 0.05}s`;
+                    tx.textContent = formatGas(gasUsed);
+                    
+                    // Gradient based on gas amount
+                    const intensity = gasUsed / maxGasPerTx;
+                    tx.style.background = `linear-gradient(135deg, 
+                        hsl(${250 - intensity * 50}, 70%, ${50 + intensity * 10}%) 0%, 
+                        hsl(${280 - intensity * 30}, 60%, ${40 + intensity * 10}%) 100%)`;
+
+                    tx.addEventListener('mouseenter', (e) => {
+                        const tooltip = document.getElementById('tooltip');
+                        tooltip.innerHTML = `
+                            <strong>Transaction ${txIndex + 1}</strong><br>
+                            Gas Used: ${gasUsed.toLocaleString()}<br>
+                            ${((gasUsed / totalGas) * 100).toFixed(2)}% of block
+                        `;
+                        tooltip.classList.add('visible');
+                    });
+
+                    tx.addEventListener('mousemove', (e) => {
+                        const tooltip = document.getElementById('tooltip');
+                        tooltip.style.left = e.pageX + 10 + 'px';
+                        tooltip.style.top = e.pageY - 30 + 'px';
+                    });
+
+                    tx.addEventListener('mouseleave', () => {
+                        const tooltip = document.getElementById('tooltip');
+                        tooltip.classList.remove('visible');
+                    });
+
+                    coreBar.appendChild(tx);
+                });
+
+                const loadIndicator = document.createElement('div');
+                loadIndicator.className = 'load-indicator';
+                loadIndicator.textContent = `Load: ${formatGas(coreLoad)} (${((coreLoad / totalGas) * 100).toFixed(1)}%)`;
+
+                coreDiv.appendChild(coreLabel);
+                coreDiv.appendChild(coreBar);
+                coreDiv.appendChild(loadIndicator);
+                coresContainer.appendChild(coreDiv);
+            });
+
+            // Add worst-case indicator if using OLS
+            if (sequencing === 'ols') {
+                const indicator = document.createElement('div');
+                indicator.style.cssText = 'margin-top: 1rem; padding: 0.5rem; background: #f8f9fa; border-radius: 6px; color: #6c757d; font-size: 0.85rem; text-align: center;';
+                indicator.innerHTML = '<strong>Pattern:</strong> Sequential processing without reordering (worst-case for load balancing)';
+                container.appendChild(indicator);
+            } else {
+                const indicator = document.createElement('div');
+                indicator.style.cssText = 'margin-top: 1rem; padding: 0.5rem; background: #f8f9fa; border-radius: 6px; color: #6c757d; font-size: 0.85rem; text-align: center;';
+                indicator.innerHTML = '<strong>Pattern:</strong> LPT scheduling with reordering (adversarial transaction sizes)';
+                container.appendChild(indicator);
+            }
+            
+            container.appendChild(coresContainer);
+        }
+
+        function updateStats(assignment, totalGas) {
+            const statsDiv = document.getElementById('stats');
+            statsDiv.style.display = 'grid';
+
+            const allTxs = Object.values(assignment).flat();
+            const totalTxs = allTxs.length;
+            const avgGas = totalTxs > 0 ? Math.floor(allTxs.reduce((sum, gas) => sum + gas, 0) / totalTxs) : 0;
+            
+            const coreLoads = Object.values(assignment).map(txs => 
+                txs.reduce((sum, gas) => sum + gas, 0)
+            );
+            const maxLoad = Math.max(...coreLoads);
+            const minLoad = Math.min(...coreLoads.filter(l => l > 0));
+            const efficiency = maxLoad > 0 ? Math.floor((minLoad / maxLoad) * 100) : 0;
+
+            document.getElementById('totalTxs').textContent = totalTxs;
+            document.getElementById('avgGas').textContent = formatGas(avgGas);
+            document.getElementById('maxLoad').textContent = formatGas(maxLoad);
+            document.getElementById('efficiency').textContent = `${efficiency}%`;
+        }
+
+        // Allow Enter key to trigger visualization
+        document.getElementById('gasLimit').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') visualize();
+        });
+        document.getElementById('cores').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') visualize();
+        });
+
+        // Initial visualization
+        window.addEventListener('load', () => {
+            setTimeout(visualize, 500);
+        });
+    </script>
+</body>
+</html>
